@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desk Agent Query Runner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0f4ff 0%, #e8ecf4 50%, #f5f0ff 100%);
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px 16px;
+    }
+    .header {
+      background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+      border-radius: 16px 16px 0 0;
+      padding: 24px 28px 20px;
+      color: white;
+    }
+    .header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .header .subtitle { font-size: 0.85rem; color: rgba(255,255,255,0.85); font-weight: 400; line-height: 1.5; }
+    .container {
+      background: #ffffff;
+      border-radius: 16px;
+      max-width: 1100px;
+      width: 100%;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0,0,0,0.04);
+      overflow: hidden;
+    }
+    .body-content { padding: 24px 28px 32px; }
+    .section-title {
+      font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 12px; margin-top: 20px;
+      padding-bottom: 6px; border-bottom: 2px solid #f1f5f9;
+    }
+    .section-title:first-child { margin-top: 0; }
+    label { display: block; font-size: 0.82rem; font-weight: 500; color: #475569; margin-bottom: 5px; }
+    .required::after { content: " *"; color: #dc2626; font-weight: 700; }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 9px 12px; border-radius: 8px;
+      border: 1.5px solid #e2e8f0; background: #f8fafc;
+      color: #1e293b; font-size: 0.88rem; font-family: inherit;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    input[type="text"]:hover, input[type="password"]:hover { border-color: #cbd5e1; }
+    input[type="text"]:focus, input[type="password"]:focus {
+      outline: none; border-color: #4f46e5; background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+    input::placeholder { color: #94a3b8; }
+    .row { display: flex; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+    .field { flex: 1; min-width: 220px; }
+    .tabs { display: flex; gap: 0; margin-bottom: 10px; }
+    .tab {
+      padding: 9px 20px; background: #f8fafc; color: #64748b;
+      border: 1.5px solid #e2e8f0; cursor: pointer; font-size: 0.82rem;
+      font-weight: 500; font-family: inherit; transition: all 0.2s;
+    }
+    .tab:first-child { border-radius: 8px 0 0 8px; }
+    .tab:last-child { border-radius: 0 8px 8px 0; border-left: none; }
+    .tab:hover:not(.active) { background: #f1f5f9; color: #475569; }
+    .tab.active { background: linear-gradient(135deg, #4f46e5, #4338ca); color: white; border-color: #4f46e5; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    button {
+      font-family: inherit; border: none; padding: 10px 22px; border-radius: 8px;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer; margin-top: 10px;
+      transition: all 0.2s;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.55; cursor: default; transform: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #4338ca); color: white;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+    }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(79, 70, 229, 0.4); }
+    .btn-secondary { background: #e2e8f0; color: #475569; box-shadow: none; }
+    .btn-secondary:hover:not(:disabled) { background: #cbd5e1; }
+    .btn-stop {
+      background: linear-gradient(135deg, #dc2626, #b91c1c); color: white;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.3);
+    }
+    .btn-stop:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(220, 38, 38, 0.4); }
+    .btn-download {
+      background: linear-gradient(135deg, #059669, #047857); color: white;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3);
+    }
+    .btn-download:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(5, 150, 105, 0.4); }
+    .status { font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; color: #475569; font-weight: 500; }
+    .error { color: #dc2626; }
+    .success { color: #059669; }
+    .progress-bar {
+      width: 100%; height: 5px; background: #e2e8f0; border-radius: 99px;
+      margin-top: 10px; display: none; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, #4f46e5, #7c3aed);
+      border-radius: 99px; transition: width 0.4s ease;
+    }
+    .progress-bar.indeterminate .progress-fill {
+      width: 30% !important; animation: indeterminate 1.4s ease-in-out infinite;
+    }
+    @keyframes indeterminate {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(430%); }
+    }
+    .results {
+      margin-top: 24px; border-radius: 12px; border: 1.5px solid #e2e8f0;
+      max-height: 520px; overflow: auto; display: none;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    th {
+      text-align: left; color: #64748b; font-weight: 600; font-size: 0.78rem;
+      text-transform: uppercase; letter-spacing: 0.04em; background: #f8fafc;
+      position: sticky; top: 0; z-index: 1;
+    }
+    tbody tr { transition: background 0.15s; }
+    tbody tr:hover { background: #f8fafc; }
+    td.response { white-space: pre-wrap; color: #334155; max-width: 600px; word-break: break-word; line-height: 1.5; }
+    td:first-child { color: #94a3b8; font-weight: 600; text-align: center; }
+    .question-list {
+      border: 1.5px solid #e2e8f0; border-radius: 10px;
+      padding: 8px 12px; max-height: 160px; overflow: auto; background: #f8fafc;
+    }
+    .question-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 0; border-bottom: 1px solid #f1f5f9;
+    }
+    .question-item:last-child { border-bottom: none; }
+    .question-item .num { color: #94a3b8; font-weight: 600; font-size: 0.8rem; min-width: 24px; text-align: center; }
+    .question-item .text { flex: 1; white-space: pre-wrap; font-size: 0.88rem; }
+    .question-item button {
+      background: transparent; color: #94a3b8; padding: 4px 8px;
+      margin-top: 0; font-size: 0.9rem; border-radius: 6px; box-shadow: none;
+    }
+    .question-item button:hover { background: #fee2e2; color: #dc2626; }
+    .empty-state { color: #94a3b8; font-size: 0.84rem; text-align: center; padding: 12px 0; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+    .upload-area {
+      border: 2px dashed #cbd5e1; border-radius: 10px; padding: 24px;
+      text-align: center; background: #f8fafc;
+      transition: border-color 0.2s, background 0.2s; cursor: pointer;
+    }
+    .upload-area:hover { border-color: #4f46e5; background: #f0f0ff; }
+    .upload-area .icon { font-size: 1.6rem; margin-bottom: 6px; }
+    .upload-area .label { font-size: 0.85rem; color: #64748b; }
+    .upload-area .label strong { color: #4f46e5; }
+    .upload-area input[type="file"] { display: none; }
+    .footer {
+      padding: 12px 28px; background: #f8fafc; border-top: 1px solid #f1f5f9;
+      text-align: center; font-size: 0.75rem; color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Desk Agent Query Runner</h1>
+      <div class="subtitle">
+        Enter credentials, Plan ID, and your queries. Queries are processed one at a time. Download results as Excel when done.
+      </div>
+    </div>
+
+    <div class="body-content">
+      <form id="chat-form" autocomplete="off">
+        <div class="section-title">Credentials</div>
+        <div class="row">
+          <div class="field">
+            <label for="email" class="required">Username (Email)</label>
+            <input id="email" name="email" type="text" placeholder="admin@company.com" required />
+          </div>
+          <div class="field">
+            <label for="password" class="required">Password</label>
+            <input id="password" name="password" type="password" placeholder="Enter password" required />
+          </div>
+        </div>
+
+        <div class="section-title">Configuration</div>
+        <div class="row">
+          <div class="field">
+            <label for="project_id" class="required">Plan ID</label>
+            <input id="project_id" name="project_id" type="text" placeholder="WS-Project_ahRzfn..." required />
+          </div>
+          <div class="field">
+            <label for="instance_select" class="required">Instance</label>
+            <select id="instance_select" onchange="toggleCustomInstance()">
+              <option value="https://workspan-staging-2.qa.workspan.app">Staging</option>
+              <option value="https://workspan-qa-0619.qa.workspan.app">QA-0619</option>
+              <option value="https://app.workspan.com">Prod</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input id="instance_url_custom" type="text" placeholder="Enter custom instance URL"
+                   style="display:none; margin-top:6px;" />
+          </div>
+        </div>
+
+        <div class="section-title">Queries</div>
+        <div class="tabs">
+          <div class="tab active" data-tab="manual">Type Queries</div>
+          <div class="tab" data-tab="upload">Upload Excel</div>
+        </div>
+
+        <div id="tab-manual" class="tab-content active">
+          <div class="row">
+            <div class="field" style="flex: 3;">
+              <input id="query_input" type="text" placeholder="Type a query and press Enter or click Add" />
+            </div>
+            <div class="field" style="flex: 0;">
+              <button type="button" id="add-query-btn" class="btn-secondary" style="margin-top:0;">+ Add</button>
+            </div>
+          </div>
+          <div class="question-list" id="query-list">
+            <div class="empty-state">No queries added yet.</div>
+          </div>
+        </div>
+
+        <div id="tab-upload" class="tab-content">
+          <div class="upload-area" id="upload-area">
+            <div class="icon">&#128196;</div>
+            <div class="label">Drag & drop or <strong>click to browse</strong></div>
+            <div class="label" style="margin-top:4px; font-size:0.78rem;">.xlsx file - queries in first column, header row skipped</div>
+            <input id="excel_file" name="excel_file" type="file" accept=".xlsx" />
+          </div>
+          <div id="file-name" style="font-size:0.84rem; color:#475569; margin-top:8px;"></div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" id="run-btn" class="btn-primary">Run Queries</button>
+          <button type="button" id="stop-btn" class="btn-stop" style="display:none;">Stop</button>
+          <button type="button" id="download-btn" class="btn-download" style="display:none;">Download Excel</button>
+        </div>
+        <div class="progress-bar" id="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div id="status" class="status"></div>
+      </form>
+
+      <div class="results" id="results">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 5%;">#</th>
+              <th style="width: 30%;">Query</th>
+              <th>Response</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer">WorkSpan Desk Agent Query Runner</div>
+  </div>
+
+  <script>
+    const BATCH_SIZE = 1;
+    const MAX_RETRIES = 3;
+    const queries = [];
+    let lastResults = [];
+    let stopRequested = false;
+
+    // ── Instance dropdown ──
+    function toggleCustomInstance() {
+      const sel = document.getElementById('instance_select');
+      const custom = document.getElementById('instance_url_custom');
+      custom.style.display = sel.value === 'custom' ? 'block' : 'none';
+      if (sel.value === 'custom') custom.focus();
+    }
+
+    function getInstanceUrl() {
+      const sel = document.getElementById('instance_select');
+      if (sel.value === 'custom') {
+        return document.getElementById('instance_url_custom').value.trim();
+      }
+      return sel.value;
+    }
+
+    // ── Tab switching ──
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    // ── File upload area ──
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('excel_file');
+    const fileNameEl = document.getElementById('file-name');
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.style.borderColor = '#4f46e5'; });
+    uploadArea.addEventListener('dragleave', () => { uploadArea.style.borderColor = '#cbd5e1'; });
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.style.borderColor = '#cbd5e1';
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileNameEl.textContent = 'Selected: ' + e.dataTransfer.files[0].name;
+      }
+    });
+    fileInput.addEventListener('change', () => {
+      fileNameEl.textContent = fileInput.files[0] ? 'Selected: ' + fileInput.files[0].name : '';
+    });
+
+    // ── Query list ──
+    const queryInput = document.getElementById('query_input');
+    const queryListEl = document.getElementById('query-list');
+    const addBtn = document.getElementById('add-query-btn');
+
+    function renderQueries() {
+      queryListEl.innerHTML = '';
+      if (queries.length === 0) {
+        queryListEl.innerHTML = '<div class="empty-state">No queries added yet.</div>';
+        return;
+      }
+      queries.forEach((q, idx) => {
+        const item = document.createElement('div');
+        item.className = 'question-item';
+        const num = document.createElement('div');
+        num.className = 'num';
+        num.textContent = idx + 1;
+        const text = document.createElement('div');
+        text.className = 'text';
+        text.textContent = q;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.innerHTML = '&#10005;';
+        del.title = 'Remove';
+        del.onclick = () => { queries.splice(idx, 1); renderQueries(); };
+        item.appendChild(num);
+        item.appendChild(text);
+        item.appendChild(del);
+        queryListEl.appendChild(item);
+      });
+    }
+
+    addBtn.addEventListener('click', () => {
+      const q = (queryInput.value || '').trim();
+      if (!q) return;
+      queries.push(q);
+      queryInput.value = '';
+      renderQueries();
+      queryInput.focus();
+    });
+    queryInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addBtn.click(); }
+    });
+    renderQueries();
+
+    // ── Elements ──
+    const form = document.getElementById('chat-form');
+    const statusEl = document.getElementById('status');
+    const resultsEl = document.getElementById('results');
+    const resultsBody = document.getElementById('results-body');
+    const runBtn = document.getElementById('run-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const progressBar = document.getElementById('progress-bar');
+    const progressFill = document.getElementById('progress-fill');
+
+    // ── Read Excel in browser ──
+    function readExcelQueries(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const wb = XLSX.read(e.target.result, { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+            const qs = [];
+            for (let i = 1; i < rows.length; i++) {
+              const val = rows[i] && rows[i][0];
+              if (val && String(val).trim()) qs.push(String(val).trim());
+            }
+            resolve(qs);
+          } catch (err) { reject(err); }
+        };
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    // ── Login (via Netlify function proxy to avoid CORS) ──
+    async function login(instanceUrl, email, password) {
+      const resp = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instance_url: instanceUrl, email, password }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || `Login failed: HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      if (!data.token) throw new Error('No token in login response');
+      return data.token;
+    }
+
+    // ── Chat stream (single query) ──
+    async function chatStream(instanceUrl, token, projectId, message, sessionId, signal) {
+      const base = instanceUrl.replace(/\/+$/, '');
+      const url = base + '/_main/api/deskAgent/chat/stream';
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'X-Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+        },
+        body: JSON.stringify({ chatMessage: message, projectId, sessionId }),
+        signal,
+      });
+
+      if (resp.status !== 200) {
+        return { sessionId, response: 'ERROR: HTTP ' + resp.status, messageId: null };
+      }
+
+      // Parse SSE
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const events = [];
+      let currentEventType = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (line.startsWith('event:')) {
+            currentEventType = line.substring(6).trim();
+          } else if (line.startsWith('data:')) {
+            const dataStr = line.substring(5).trim();
+            try {
+              events.push({ event_type: currentEventType, data: JSON.parse(dataStr) });
+            } catch (e) {}
+            currentEventType = null;
+          }
+        }
+      }
+
+      // Extract session ID
+      let newSessionId = sessionId;
+      const sessEvt = events.find(e => e.event_type === 'session');
+      if (sessEvt) newSessionId = sessEvt.data.sessionId || sessionId;
+
+      // Assemble chunks
+      const chunks = events.filter(e => e.event_type === 'message' && e.data && e.data.type === 'chunk');
+      const fullContent = chunks.map(c => c.data.content || '').join('');
+
+      // Message ID
+      const completeEvt = events.find(e => e.event_type === 'complete');
+      const messageId = completeEvt ? completeEvt.data.messageId : null;
+
+      return { sessionId: newSessionId, response: formatResponse(fullContent), messageId };
+    }
+
+    // ── Format response ──
+    function formatResponse(fullContent) {
+      if (!fullContent.trim()) return 'ERROR: Empty response';
+
+      let text = fullContent.trim();
+      if (text.startsWith('```')) {
+        const nl = text.indexOf('\n');
+        text = nl >= 0 ? text.substring(nl + 1) : text;
+      }
+      if (text.endsWith('```')) text = text.slice(0, -3).trimEnd();
+
+      let data;
+      try { data = JSON.parse(text); } catch { return fullContent; }
+      if (typeof data !== 'object' || data === null) return fullContent;
+
+      const parts = [];
+      if (data.content) parts.push(data.content);
+
+      const structured = data.structuredData;
+      if (structured && typeof structured === 'object') {
+        let tableRows = null, tableKey = null;
+        for (const [k, v] of Object.entries(structured)) {
+          if (Array.isArray(v) && v.length > 0) { tableRows = v; tableKey = k; break; }
+        }
+        if (tableRows) {
+          const labelParts = (tableKey || 'Data').replace(/-/g, ' ').replace(/_/g, ' ').split(' ');
+          const label = labelParts.filter(p => p.toLowerCase() !== 'ws').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+          parts.push('\n\n' + label + ':');
+
+          const allKeys = []; const seen = new Set();
+          tableRows.forEach(row => {
+            if (typeof row === 'object' && row) Object.keys(row).forEach(k => { if (!seen.has(k)) { seen.add(k); allKeys.push(k); } });
+          });
+          parts.push(allKeys.map(k => k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())).join('\t'));
+          tableRows.forEach(row => {
+            if (typeof row === 'object' && row) {
+              parts.push(allKeys.map(k => {
+                const v = row[k];
+                if (v == null) return '';
+                if (typeof v === 'object') return JSON.stringify(v);
+                return String(v);
+              }).join('\t'));
+            }
+          });
+        }
+      }
+      return parts.join('\n');
+    }
+
+    // ── Add result row to table ──
+    function addResultRow(row, idx) {
+      const tr = document.createElement('tr');
+      const numTd = document.createElement('td'); numTd.textContent = idx + 1;
+      const qTd = document.createElement('td'); qTd.textContent = row.query;
+      const aTd = document.createElement('td'); aTd.className = 'response'; aTd.textContent = row.response;
+      tr.appendChild(numTd); tr.appendChild(qTd); tr.appendChild(aTd);
+      resultsBody.appendChild(tr);
+      resultsEl.scrollTop = resultsEl.scrollHeight;
+    }
+
+    // ── Download Excel (client-side) ──
+    function downloadExcel(results) {
+      const wsData = [['Query', 'Response']];
+      results.forEach(r => wsData.push([r.query, r.response]));
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      ws['!cols'] = [{ wch: 50 }, { wch: 80 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Query Results');
+      XLSX.writeFile(wb, 'query_results.xlsx');
+    }
+
+    // ── Form submit ──
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+      resultsBody.innerHTML = '';
+      resultsEl.style.display = 'none';
+      downloadBtn.style.display = 'none';
+      stopBtn.style.display = 'none';
+      lastResults = [];
+      stopRequested = false;
+
+      const excelFile = fileInput.files[0];
+      const activeTab = document.querySelector('.tab.active').dataset.tab;
+
+      if (activeTab === 'manual' && queries.length === 0) {
+        statusEl.textContent = 'Please add at least one query.'; statusEl.classList.add('error'); return;
+      }
+      if (activeTab === 'upload' && !excelFile) {
+        statusEl.textContent = 'Please upload an Excel file.'; statusEl.classList.add('error'); return;
+      }
+
+      const instanceUrl = getInstanceUrl();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const projectId = document.getElementById('project_id').value.trim();
+
+      runBtn.disabled = true;
+      progressBar.style.display = 'block';
+      progressBar.classList.add('indeterminate');
+      progressFill.style.width = '30%';
+      statusEl.textContent = 'Logging in...';
+
+      let token;
+      try {
+        token = await login(instanceUrl, email, password);
+      } catch (err) {
+        statusEl.textContent = 'Login failed: ' + err.message;
+        statusEl.classList.add('error');
+        progressBar.style.display = 'none';
+        runBtn.disabled = false;
+        return;
+      }
+
+      // Gather queries
+      let allQueries = [];
+      if (activeTab === 'upload') {
+        try {
+          statusEl.textContent = 'Reading Excel file...';
+          allQueries = await readExcelQueries(excelFile);
+        } catch (err) {
+          statusEl.textContent = 'Failed to read Excel: ' + err.message;
+          statusEl.classList.add('error');
+          progressBar.style.display = 'none';
+          runBtn.disabled = false;
+          return;
+        }
+      } else {
+        allQueries = [...queries];
+      }
+
+      if (allQueries.length === 0) {
+        statusEl.textContent = 'No queries found.';
+        statusEl.classList.add('error');
+        progressBar.style.display = 'none';
+        runBtn.disabled = false;
+        return;
+      }
+
+      const total = allQueries.length;
+      progressBar.classList.remove('indeterminate');
+      progressFill.style.width = '0%';
+      resultsEl.style.display = 'block';
+      statusEl.textContent = `Processing 0 / ${total} queries...`;
+
+      // Show stop button for excel uploads
+      if (activeTab === 'upload') {
+        stopBtn.style.display = 'inline-block';
+      }
+
+      const abortController = new AbortController();
+      stopBtn.onclick = () => {
+        stopRequested = true;
+        abortController.abort();
+      };
+
+      let sessionId = '';
+      let completed = 0;
+
+      for (let i = 0; i < total; i += BATCH_SIZE) {
+        const batch = allQueries.slice(i, i + BATCH_SIZE);
+        for (const q of batch) {
+          if (stopRequested) break;
+
+          let row = null;
+          for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+            if (stopRequested) break;
+            try {
+              const result = await chatStream(instanceUrl, token, projectId, q, sessionId, abortController.signal);
+              sessionId = result.sessionId;
+              if (result.response && result.response.startsWith('ERROR') && attempt < MAX_RETRIES) {
+                statusEl.textContent = `Query ${completed + 1} returned ERROR, retrying (${attempt}/${MAX_RETRIES})...`;
+                await new Promise(r => setTimeout(r, 2000));
+                continue;
+              }
+              row = { query: q, response: result.response };
+              break;
+            } catch (err) {
+              if (stopRequested) break;
+              if (attempt < MAX_RETRIES) {
+                statusEl.textContent = `Query ${completed + 1} failed, retrying (${attempt}/${MAX_RETRIES})...`;
+                await new Promise(r => setTimeout(r, 2000));
+                continue;
+              }
+              row = { query: q, response: 'ERROR: ' + err.message };
+              break;
+            }
+          }
+          if (row) {
+            lastResults.push(row);
+            completed++;
+            addResultRow(row, completed - 1);
+            const pct = Math.round((completed / total) * 100);
+            progressFill.style.width = pct + '%';
+            statusEl.textContent = `Processing ${completed} / ${total} queries...`;
+          }
+
+          // Small delay between queries
+          if (!stopRequested) await new Promise(r => setTimeout(r, 500));
+        }
+
+        if (stopRequested) break;
+
+        // Pause between batches
+        if (i + BATCH_SIZE < total && !stopRequested) {
+          await new Promise(r => setTimeout(r, 1000));
+        }
+      }
+
+      // Final status
+      if (stopRequested) {
+        statusEl.textContent = `Stopped. ${completed} / ${total} query(s) processed.`;
+        statusEl.classList.add('error');
+      } else {
+        progressFill.style.width = '100%';
+        statusEl.textContent = `Done! ${total} query(s) processed.`;
+        statusEl.classList.add('success');
+      }
+
+      if (lastResults.length > 0) {
+        downloadBtn.style.display = 'inline-block';
+      }
+
+      runBtn.disabled = false;
+      stopBtn.style.display = 'none';
+    });
+
+    // ── Download button ──
+    downloadBtn.addEventListener('click', () => {
+      if (lastResults.length > 0) downloadExcel(lastResults);
+    });
+  </script>
+</body>
+</html>
