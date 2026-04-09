@@ -388,12 +388,14 @@
       });
     }
 
-    // ── Login (via Netlify function proxy to avoid CORS) ──
+    // ── Login (direct call to WorkSpan API) ──
     async function login(instanceUrl, email, password) {
-      const resp = await fetch('/api/login', {
+      const base = instanceUrl.replace(/\/+$/, '');
+      const loginUrl = base + '/_ah/api/network/v1/person/login';
+      const resp = await fetch(loginUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ instance_url: instanceUrl, email, password }),
+        body: JSON.stringify({ email, password, auth_provider: 'PASSWORD' }),
       });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
